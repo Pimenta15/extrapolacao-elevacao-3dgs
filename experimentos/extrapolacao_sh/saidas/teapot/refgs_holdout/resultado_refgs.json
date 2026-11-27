@@ -1,0 +1,15 @@
+{
+ "metricas": {
+  "psnr": 46.86291333607265,
+  "ssim": 0.9974544189338174,
+  "lpips": 0.006350555820452948,
+  "fps": 71.85202121167163,
+  "tempo_treino_s": 2026.303902387619
+ },
+ "arquivos": {
+  "ply": "/exp/saidas/teapot/refgs_holdout/point_cloud/iteration_28000/point_cloud.ply",
+  "log": "/exp/saidas/teapot/refgs_holdout/refgs.log",
+  "env1": "/exp/saidas/teapot/refgs_holdout/env1.png",
+  "env2": "/exp/saidas/teapot/refgs_holdout/env2.png"
+ }
+}

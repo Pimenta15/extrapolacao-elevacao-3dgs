@@ -1,0 +1,133 @@
+\documentclass[conference]{IEEEtran}
+
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[brazil]{babel}
+\usepackage{cite}
+\usepackage{amsmath,amssymb,amsfonts}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{multirow}
+\usepackage{textcomp}
+\usepackage{xcolor}
+\usepackage{url}
+\usepackage[hidelinks]{hyperref}
+\usepackage{icomma}
+\usepackage{placeins}
+
+\begin{document}
+
+\title{Reflexos Fora do Ângulo Filmado: 3DGS e Ref-Gaussian sob Cobertura Limitada de Elevação na Reconstrução de Veículos}
+
+\author{\IEEEauthorblockN{João Pedro Maciel Pimenta}
+\IEEEauthorblockA{\textit{Centro de Informática} \\
+\textit{Universidade Federal de Pernambuco}\\
+Recife, Brasil \\
+jpmp3@cin.ufpe.br}
+\and
+\IEEEauthorblockN{Francisco Paulo Magalhães Simões}
+\IEEEauthorblockA{\textit{Centro de Informática} \\
+\textit{Universidade Federal de Pernambuco}\\
+Recife, Brasil \\
+fpms@cin.ufpe.br}
+}
+
+\maketitle
+
+\input{resumo.tex}
+
+\begin{IEEEkeywords}
+Gaussian Splatting, síntese de novas vistas, extrapolação de vista, harmônicos esféricos, reconstrução automotiva.
+\end{IEEEkeywords}
+
+\section{Introdução}\label{sec:intro}
+
+Modelos baseados em 3D Gaussian Splatting (3DGS)~\cite{kerbl2023} reconstroem cenas a partir de fotos calibradas e renderizam em tempo real com qualidade próxima à de campos neurais~\cite{mildenhall2022nerf}, mas com custo computacional bem menor~\cite{fei2024survey}. Na prática automotiva, esse tipo de reconstrução aparece tanto na geração de visualizadores 3D para anúncios e inspeção veicular quanto na conversão de gravações de direção em ambientes de simulação~\cite{yang2023unisim,yan2024streetgs,zhou2024drivinggaussian,chen2025omnire}. Em ambos os cenários, as câmeras ficam confinadas a uma faixa estreita de elevação: ao redor do veículo, na altura do operador, ou fixas no próprio automóvel em movimento~\cite{sun2020waymo}. Ao consumir o modelo, porém, o usuário gira a câmera para inspecionar o teto, e o simulador precisa sintetizar alturas ou faixas diferentes. Avaliações recentes em direção urbana já apontam queda severa fora da trajetória gravada~\cite{han2025euvs,wang2025freevs}.
+
+Capturar vistas elevadas costuma ser inviável no fluxo operacional, pois exige drones ou mastros em filmagens comerciais e é impossível retroativamente em gravações únicas de tráfego. Resta então diagnosticar por que a reconstrução falha acima da faixa filmada, qual o valor de acrescentar cobertura em elevação e até onde chegam ajustes aplicados depois do treino. Em tese, a degradação pode vir de geometria mal definida em regiões pouco observadas ou dos 16 coeficientes por canal dos harmônicos esféricos (SH) de grau~3: com direções de visão restritas a poucas alturas, várias combinações desses coeficientes não alteram nenhuma foto de treino e passam a produzir manchas quando o ângulo muda. Se o gargalo fosse apenas indeterminação numérica dos SH, uma regularização pós-treino bastaria; se faltarem dados sobre a aparência ou a superfície naquele ângulo, só informação adicional resolve.
+
+Superfícies reflexivas tornam essa separação ainda mais relevante em veículos. Pintura automotiva, vidros e cromados variam fortemente com o ângulo da câmera. Modelos explícitos de reflexão física, como o Ref-Gaussian~\cite{yao2025refgaussian}, estimam normais de superfície, propriedades de material e um mapa de ambiente único para a cena, o que sugere maior capacidade de generalização do que SH livres. Investigamos portanto quatro questões: (QP1) quanto o 3DGS perde fora da faixa filmada e como essa queda varia com a largura da faixa; (QP2) se a falha decorre de cor, geometria ou do acoplamento entre ambas; (QP3) se o Ref-Gaussian extrapola melhor em elevação e qual componente sua (material, ambiente, luz indireta ou geometria) limita a vista de cima; e (QP4) quanto correções leves pós-treino recuperam em qualidade, tempo e memória.
+
+Como capturas reais não dispõem de imagens de referência no topo, estruturamos um protocolo reproduzível sobre o conjunto sintético Shiny Blender~\cite{verbin2022refnerf}, treinando apenas abaixo de 25° e de 15° e avaliando até 89°. As principais contribuições deste trabalho são: (1) um protocolo controlado de extrapolação em elevação com divisão por faixas e controle sem vazamento das vistas avaliadas; (2) a separação entre cor e geometria no 3DGS por oráculos com vistas opostas e medidas diretas contra silhuetas e normais de referência; (3) o diagnóstico componente a componente do Ref-Gaussian sob cobertura restrita, incluindo teste de cobertura das direções refletidas e controle de iterações; (4) a análise espectral da matriz de Gram dos SH e uma projeção sem novo treino com cota analítica de erro nas direções observadas, acompanhada de implementação aberta que processa arquivos \texttt{.ply} em menos de 1~s em CPU; e (5) a comparação de custo e qualidade frente a truncamento e grau adaptativo, além da validação num Porsche 911 capturado em pipeline real.
+
+\input{fig_teaser.tex}
+
+\section{Trabalhos Relacionados}\label{sec:relacionados}
+
+Os harmônicos esféricos vieram da computação gráfica~\cite{ramamoorthi2001irradiance,sloan2002prt} para representações de radiância sem rede neural~\cite{yu2021plenoctrees,fridovich2022plenoxels} até chegarem ao 3DGS~\cite{kerbl2023}. Para lidar com reflexos intensos, métodos como Ref-NeRF~\cite{verbin2022refnerf}, NeRO~\cite{liu2023nero} e NeRF-Casting~\cite{verbin2024nerfcasting} parametrizam a aparência pela direção refletida, enquanto no domínio de Gaussianas surgiram o Spec-Gaussian~\cite{yang2024spec}, o GaussianShader~\cite{jiang2024gshader}, o 3DGS-DR~\cite{ye2024gsdr} e o Ref-Gaussian~\cite{yao2025refgaussian} sobre Gaussianas 2D~\cite{huang2024gs2d}. Todos esses trabalhos medem desempenho em vistas de teste próximas à distribuição de treino.
+
+Em reconstrução com poucas vistas ou extrapolação severa, há abordagens de regularização no treino~\cite{niemeyer2022regnerf,yang2023freenerf,zhu2024fsgs,li2024dngaussian} e métodos recentes apoiados em difusão, como ReconFusion~\cite{wu2024reconfusion}, CAT3D~\cite{gao2024cat3d}, GaussianObject~\cite{yang2024gaussianobject}, ViewExtrapolator~\cite{liu2024viewextrapolator} e Difix3D+~\cite{wu2025difix3d}. Modelos generativos conseguem preencher ângulos ausentes, porém exigem GPUs maiores, alto tempo de inferência e podem alucinar detalhes indesejáveis em inspeção técnica. Já em reconstrução urbana~\cite{yang2023unisim,yan2024streetgs,zhou2024drivinggaussian,chen2025omnire,wu2024gs4d}, os benchmarks EUVS~\cite{han2025euvs} e FreeVS~\cite{wang2025freevs} registram perda de qualidade fora da trajetória, sem decompor se a causa reside na cor ou na geometria. No eixo de compressão, LightGaussian~\cite{fan2024lightgaussian} e Papantonakis et al.~\cite{papantonakis2024reducing} reduzem coeficientes de SH para economizar memória; aqui adotamos essa redução como linha de base pós-treino, seguindo o cuidado metodológico de protocolos realistas de cobertura defendido por Gao et al.~\cite{gao2022dycheck} e em simuladores automotivos~\cite{dosovitskiy2017carla}.
+
+\section{Método}\label{sec:metodo}
+
+\subsection{Condicionamento dos harmônicos esféricos}
+
+No 3DGS, a cor por canal da Gaussiana $i$ observada na direção unitária $\mathbf{d}$ (da câmera para a primitiva) é dada por
+\begin{equation}
+c_i(\mathbf{d}) = \mathbf{y}(\mathbf{d})^\top \mathbf{a}_i + 0{,}5,
+\end{equation}
+onde $\mathbf{y}(\mathbf{d}) \in \mathbb{R}^{16}$ agrupa os SH reais até o grau 3 e $\mathbf{a}_i$ são os parâmetros ajustados. O primeiro termo, $y_0$, representa a cor média constante (DC), enquanto os 15 restantes modelam a variação com o ponto de vista.
+
+Considerando as direções $\{\mathbf{d}_{ij}\}$ em que a Gaussiana $i$ aparece nas câmeras de treino $j$ com pesos não negativos $w_{ij}$, definimos a matriz de Gram ponderada
+\begin{equation}
+G_i = \frac{\sum_j w_{ij}\, \mathbf{y}(\mathbf{d}_{ij})\, \mathbf{y}(\mathbf{d}_{ij})^\top}{\sum_j w_{ij}} \in \mathbb{R}^{16\times 16}.
+\end{equation}
+Ao perturbar os coeficientes por $\boldsymbol{\delta}$, a variação quadrática média da cor nas direções de treino vale $\boldsymbol{\delta}^\top G_i \boldsymbol{\delta}$. Qualquer autovetor $\mathbf{v}$ associado a um autovalor próximo de zero permite somar $\alpha\mathbf{v}$ a $\mathbf{a}_i$ sem alterar nenhuma vista observada, embora gere desvios arbitrários em ângulos novos. Na prática, esses modos nulos absorvem ruído de otimização e inicialização.
+
+A Fig.~\ref{fig:espectro} ilustra o espectro normalizado de $G$ para diferentes faixas de elevação com azimute completo. Na esfera inteira todos os 16 autovalores coincidem, mas na faixa de um automóvel capturado entre 0,4° e 3,8° nove autovalores ficam abaixo de 1\% do maior e quatro caem abaixo de $10^{-4}$. Mesmo cobrindo todo o hemisfério superior, três direções continuam mal condicionadas. Isso explica por que prolongar o treino ou alterar a densificação~\cite{kheradmand2024mcmc} praticamente não altera o resultado em veículos reais: em experimentos com o pipeline comercial no Ford GT e no Porsche 911, dobrar para 60 mil iterações a 1600~px ou adotar MCMC aumentou o tempo de treino de 22--23~min para 85--130~min, mas alterou o PSNR médio em apenas 0,08 a 0,26~dB (22,24 para 22,32~dB no Ford GT; 26,11 para 26,37~dB no Porsche), mantendo ou piorando a pior vista.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\columnwidth]{figs/espectro_gram.pdf}
+\caption{Autovalores normalizados da matriz de Gram dos SH de grau 3 em diferentes faixas de elevação (360° de azimute). Autovalores próximos de zero correspondem a combinações invisíveis às câmeras de treino.}
+\label{fig:espectro}
+\end{figure}
+
+\subsection{Projeção no subespaço observado}
+
+Para eliminar modos não observados sem novo treino, substituímos $\mathbf{a}_i$ pelos coeficientes de menor energia direcional que mantêm a mesma resposta nas vistas de treino:
+\begin{equation}
+\begin{split}
+\mathbf{a}_i' &= \arg\min_{\mathbf{a}}\; (\mathbf{a}-\mathbf{a}_i)^\top G_i (\mathbf{a}-\mathbf{a}_i) + \lambda\, \mathbf{a}^\top L\, \mathbf{a}\\
+&= (G_i + \lambda L)^{-1} G_i\, \mathbf{a}_i,
+\end{split}
+\label{eq:proj}
+\end{equation}
+com $L = \mathrm{diag}(0, 1, \dots, 1)$ para preservar o termo DC. Aplicada independentemente aos três canais, a solução traz duas propriedades diretas. Primeiro, pelo problema generalizado de autovalores $L\mathbf{v}=\mu G_i \mathbf{v}$, cada componente do erro $\mathbf{e}=\mathbf{a}_i-\mathbf{a}_i'$ escala por $\lambda\mu/(1+\lambda\mu)$; usando $(1+x)^2 \ge 4x$, obtém-se a cota
+\begin{equation}
+\mathbf{e}^\top G_i\, \mathbf{e} \;\le\; \frac{\lambda}{4}\, \mathbf{a}_i^\top L\, \mathbf{a}_i .
+\end{equation}
+Logo, a alteração quadrática média nas direções vistas no treino é limitada por $\lambda/4$ da energia direcional original, embora vistas intermediárias entre câmeras esparsas não recebam essa garantia. Segundo, quando $L$ comuta com $G_i$, cada modo próprio é atenuado pelo fator de Tikhonov~\cite{tikhonov1963} $\sigma/(\sigma+\lambda)$: modos bem observados ($\sigma \gg \lambda$) permanecem intactos, e modos não observados ($\sigma \ll \lambda$) são anulados, levando a Gaussiana sem observação direta a reter apenas sua cor média.
+
+Implementamos duas variantes para construir $G_i$. A versão \emph{global} monta uma matriz única para a cena a partir de uma amostragem uniforme em azimute na faixa de elevação conhecida (com 5° de margem), exigindo apenas uma multiplicação $16\times 16$ em CPU por Gaussiana, sem acesso às imagens nem à GPU, embora ignore oclusão e paralaxe. A versão \emph{por visibilidade} utiliza as direções exatas $\mathbf{d}_{ij} = (\boldsymbol{\mu}_i - \mathbf{o}_j)/\lVert\boldsymbol{\mu}_i - \mathbf{o}_j\rVert$ até cada câmera $\mathbf{o}_j$, ponderadas por $w_{ij} = \sum_p \alpha_i(p) T_i(p)$. Esse peso sai diretamente do rasterizador ao renderizar cada vista de treino com cor unitária e retropropagar a soma da imagem, resolvendo depois os sistemas $16\times 16$ em lote na GPU.
+
+Como base de comparação pós-treino, avaliamos ainda o truncamento fixo dos SH para os graus 0, 1 e 2, a seleção adaptativa de grau por Gaussiana inspirada em Papantonakis et al.~\cite{papantonakis2024reducing} (escolhendo o menor grau $\ell$ cuja mudança quadrática média em $G_i$ não excede $\tau=0{,}01$, cerca de 2,5 níveis em 8 bits) e a combinação entre projeção e grau adaptativo. Em precisão simples, cada Gaussiana ocupa $4(11 + 3K)$ bytes com $K$ coeficientes por canal (204 bytes no grau 3 e 56 bytes no grau 0).
+
+\section{Protocolo Experimental}\label{sec:exp}
+
+Avaliamos as seis cenas reflexivas do Shiny Blender~\cite{verbin2022refnerf} (\textit{ball}, \textit{car}, \textit{coffee}, \textit{helmet}, \textit{teapot} e \textit{toaster}) a 800$\times$800~px. O conjunto possui 100 vistas de treino entre 7° e 89° de elevação (esfera completa em \textit{ball}) e 200 vistas de teste em espiral de 7° a 47°. Para simular uma captura restrita ao redor do objeto, treinamos apenas com as vistas abaixo de 25° (de 26 a 37 imagens por cena) e também repetimos a análise abaixo de 15° (14 a 21 imagens). As vistas inéditas são divididas em três grupos (Fig.~\ref{fig:protocolo}): \emph{dentro da faixa} (teste $<25$°), \emph{acima} (teste de 25° a 47°) e \emph{de cima} (vistas de treino descartadas entre 50° e 89°).
+
+Para medir quanto vale a cobertura vertical sem vazamento de dados, treinamos modelos de referência usando as 100 vistas completas e uma divisão controlada (\emph{todas sem avaliadas}, com 76 a 91 vistas de 7° a 86°, ou até 78° e 68° em \textit{teapot} e \textit{ball}), reservando alternadamente metade das fotos acima de 50° e as vistas da demonstração interativa como conjunto inédito comum.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\columnwidth]{figs/protocolo.pdf}
+\caption{Distribuição de câmeras na cena \textit{car}: treino restrito abaixo de 25°, espiral de teste e vistas descartadas entre 50° e 89° usadas na avaliação de topo.}
+\label{fig:protocolo}
+\end{figure}
+
+Para separar o papel da cor e da geometria no erro de cima, executamos experimentos de oráculo com as vistas superiores. No 3DGS, partindo do modelo da faixa, otimizamos por 3000 passos de Adam apenas os SH (com geometria congelada), apenas o termo DC, ou apenas posições, escalas, rotações e opacidades (com SH congelados). Ajustamos nos índices pares e avaliamos nos ímpares, além de um controle mais severo ajustando num lado em azimute e avaliando no lado oposto. Também medimos a geometria diretamente contra silhuetas e normais de referência de duas formas: derivando normais da profundidade esperada (suavização de 9~px, cuja quantização da disparidade de referência impõe erro base de 10° a 20°) e tomando o eixo mais curto de cada Gaussiana composto por alfa~\cite{jiang2024gshader}.
+
+Para testar o ganho da modelagem física de reflexos, treinamos o código oficial do Ref-Gaussian~\cite{yao2025refgaussian} nas mesmas divisões de treino das seis cenas. O cronograma da faixa foi escalado proporcionalmente para 28 mil iterações (47~min por cena na RTX 4050 de 6~GB, contra 20~min do 3DGS em gsplat~1.5.3~\cite{ye2025gsplat}): em 30 mil iterações, o início da luz indireta coincide com um reinício de opacidade e quebra a extração de malha. Como referência completa, rodamos o cronograma original de 50 mil iterações (média de 34,5~dB nas seis cenas, próxima aos 35,0~dB originais) e avaliamos \textit{checkpoints} em 30, 40 e 50 mil passos para isolar o efeito da duração do treino. Também aplicamos oráculos de 1000 passos ao Ref-Gaussian da faixa, reajustando isoladamente material, mapa de ambiente, luz indireta, aparência conjunta, geometria ou tudo.
+
+No 3DGS com gsplat~1.5.3 reimplementamos o reinício periódico de opacidade no laço de treino (omitido por um erro de precedência nessa versão), mantivemos 100 mil pontos iniciais, fundo branco e regularização $\lambda=10^{-2}$, escolhida por atuar fora da faixa sem degradar a região filmada: em 25°, $\lambda=10^{-3}$ quase não age (22,79~dB acima) e $\lambda=10^{-1}$ perde 0,29~dB na faixa (26,44 contra 26,73~dB) sem ganho adicional no topo. Métricas de imagem (PSNR, SSIM~\cite{wang2004ssim}, LPIPS~\cite{zhang2018lpips}) usam imagem inteira com intervalos de confiança por \textit{bootstrap}~\cite{efron1993bootstrap}. Por fim, validamos a ferramenta \texttt{projetar\_ply.py} em CPU num modelo real de Porsche 911 (273 mil Gaussianas) reconstruído a partir de vídeo entre 0,4° e 3,8° com segmentação Mask R-CNN~\cite{he2017maskrcnn} + SAM~\cite{kirillov2023sam} e poses COLMAP~\cite{schonberger2016colmap}.
+
+\input{resultados.tex}
+
+\FloatBarrier
+\section*{Disponibilidade de código}
+Os scripts de experimento, métricas por vista em JSON, ferramenta \texttt{projetar\_ply.py} para modelos \texttt{.ply} e a demonstração interativa (\texttt{documentacao/demo}) estão disponíveis em \url{https://github.com/Pimenta15/extrapolacao-elevacao-3dgs}.
+
+\input{referencias.tex}
+
+\end{document}

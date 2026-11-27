@@ -1,0 +1,70 @@
+\section{Resultados}\label{sec:resultados}
+
+\input{tab_principal_b25.tex}
+
+\subsection{Perda por elevação e efeito da largura da faixa (QP1)}
+
+A Fig.~\ref{fig:curva} acompanha o PSNR médio das seis cenas ao longo da elevação. Dentro da faixa treinada ($<25$°), o 3DGS alcança 26,73~dB; logo acima cai para 22,67~dB e, nas vistas de cima, recua para 20,90~dB (Tabela~\ref{tab:principal25}). São 5,8~dB perdidos apenas pela mudança de altura da câmera, enquanto o LPIPS sobe de 0,143 para 0,256. A queda começa imediatamente após os 25° e se acentua até o zênite.
+
+Essa degradação decorre da falta de cobertura, não de maior complexidade visual das vistas altas. O modelo treinado com o hemisfério completo atinge 29,12~dB acima de 25°, desempenho equivalente ao da faixa baixa (28,60~dB). Na divisão controlada sem vazamento das vistas avaliadas (Tabela~\ref{tab:holdout25}), o 3DGS com todas as alturas obtém 28,06~dB nas vistas de cima contra 20,91~dB do modelo da faixa, um ganho de 7,2~dB (e 28,26 contra 22,67~dB na faixa intermediária). Reduzindo o treino para menos de 15° (14 a 21 vistas), o desempenho cai para 22,69~dB na faixa, 19,0~dB acima e 17,4~dB de cima, ampliando de 6,5 para 10,2~dB a distância até a referência completa acima da faixa.
+
+\input{tab_holdout_b25.tex}
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\columnwidth]{figs/curva_elevacao_b25.pdf}
+\caption{PSNR médio nas seis cenas por intervalo de 5° em elevação, após treino abaixo de 25° (região azul). Todas as curvas pós-treino derivam do mesmo modelo; em verde, a referência treinada com o hemisfério completo.}
+\label{fig:curva}
+\end{figure}
+
+\subsection{Separação entre cor e geometria no 3DGS (QP2)}
+
+Reajustar apenas os harmônicos esféricos com as vistas pares de cima (geometria congelada) eleva o PSNR nas vistas ímpares de 20,97 para 27,05~dB de cima (+6,1~dB) e de 22,68 para 28,98~dB acima da faixa (Tabela~\ref{tab:oraculos25}). Como ilustra a Fig.~\ref{fig:qualitativo}, mesmo quando o ajuste ocorre apenas no lado oposto em azimute, os artefatos grosseiros da vista de 89° desaparecem. Entretanto, reajustar apenas a geometria com os SH congelados recupera ainda mais (+8,0~dB, chegando a 28,92~dB), e até o ajuste restrito ao termo DC eleva a média para 25,06~dB (+4,1~dB). No controle entre lados opostos, ambos os caminhos mantêm ganhos positivos (+2,3~dB via cor e +3,1~dB via geometria). Cor e geometria funcionam, portanto, como graus de liberdade intercambiáveis para satisfazer um conjunto restrito de vistas.
+
+\input{tab_oraculos_b25.tex}
+
+A avaliação direta contra a geometria de referência confirma essa leitura (Tabela~\ref{tab:normais25}). A silhueta do 3DGS treinado abaixo de 25° mantém IoU praticamente constante em torno de 0,91 nas três faixas (0,909 na faixa, 0,901 acima e 0,909 de cima), mas o erro angular das normais derivadas da profundidade é elevado em toda parte: 63,4° dentro da faixa, 59,6° acima e 53,8° de cima. O mesmo padrão se repete na estimativa pelo eixo mais curto sem suavização (54,5°, 48,0° e 40,8°). O menor erro no topo decorre da maior fração de superfícies planas voltadas para a câmera, não de melhor reconstrução. Mesmo quando o 3DGS é treinado com as 100 vistas do hemisfério, o IoU de cima sobe para 0,984, mas o erro das normais permanece em 52,5° (43,4° pelo eixo). Em objetos reflexivos, o 3DGS simula o reflexo com primitivas fora da superfície e compensa o erro geométrico com os SH nas direções filmadas; de cima, a geometria não piora, mas a compensação aprendida falha.
+
+\input{tab_normais_b25.tex}
+
+\subsection{Comportamento do Ref-Gaussian e diagnóstico por componente (QP3)}
+
+Ao vincular o sombreamento à orientação da superfície, o Ref-Gaussian recupera normais muito mais fiéis: no modelo treinado abaixo de 25°, o erro angular médio cai para 11,0° na faixa, 11,6° acima e 11,0° de cima (Tabela~\ref{tab:normais25}), contra 53,8° (profundidade) e 40,8° (eixo) do 3DGS, mantendo erro de 5,2° a 5,7° quando treinado no hemisfério inteiro.
+
+Apesar da superfície correta, a vantagem visual sobre o 3DGS diminui rapidamente com a elevação. Na média das seis cenas, o Ref-Gaussian da faixa supera o 3DGS por 2,1~dB dentro da faixa (28,9 contra 26,7~dB) e 1,0~dB acima (23,7 contra 22,7~dB), mas fica apenas 0,3~dB acima no topo (21,2 contra 20,9~dB), perdendo 7,7~dB entre a faixa e o topo e ficando abaixo do 3DGS em \textit{helmet} (20,6 contra 21,2~dB). Como mostra a Fig.~\ref{fig:qualitativo}, somem os riscos brancos do 3DGS, mas o acabamento metálico e a pintura ficam borrados. Quando vistas de cima entram no treino na divisão controlada (Tabela~\ref{tab:holdout25}), o Ref-Gaussian salta para 33,03~dB no topo (+11,8~dB) e supera o 3DGS equivalente por 5,0~dB (33,03 contra 28,06~dB). O controle por \textit{checkpoints} nas vistas acima de 25° descarta que a diferença venha da duração do treino: o modelo completo marca 35,14~dB com 30 mil passos, 35,45~dB com 40 mil e 35,18~dB com 50 mil, frente a 23,69~dB do modelo restrito à faixa.
+
+Para identificar por que o modelo físico ainda falha de cima, testamos inicialmente se o ambiente refletido faltava no treino. Projetando as direções refletidas pelos pixels de cima (com normais de referência) numa grade esférica de 5°, verificamos que 100\% dessas direções já haviam sido refletidas em alguma vista de treino em todas as seis cenas, porque superfícies curvas amostram quase toda a esfera. Aplicamos então oráculos de 1000 passos nas vistas superiores do Ref-Gaussian (Tabela~\ref{tab:refgsoraculos25}). Reajustar apenas a luz indireta recupera 0,1~dB (21,40 contra 21,27~dB), o mapa de ambiente recupera 0,6~dB (21,85~dB), o material recupera 2,0~dB (23,28~dB) e toda a aparência soma 3,3~dB (24,52~dB). Já o reajuste apenas da geometria recupera 6,4~dB (27,70~dB), chegando perto do ajuste completo (28,78~dB).
+
+Essa assimetria decorre da própria restrição física. Enquanto o 3DGS entorta a cor livremente para esconder falhas de forma, o Ref-Gaussian amarra a cor ao vetor refletido: um desvio residual $\theta$ na normal desloca a reflexão em $2\theta$, de modo que os 11° de erro no topo desviam reflexos em mais de 20° e derrubam o PSNR. Dentro da aparência, o componente mais deficiente é o material, pois com câmeras abaixo de 25° qualquer superfície horizontal só é vista em ângulos rasantes acima de 65° da normal.
+
+\input{tab_refgs_oraculos_b25.tex}
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=0.8\textwidth]{figs/qualitativo_cima.pdf}
+\caption{Vista mais alta (89°) após treino abaixo de 25°. A projeção atenua pouco os riscos do 3DGS. O oráculo de cor ajusta apenas os SH no lado oposto do objeto, sem ver esta câmera. O Ref-Gaussian mantém a geometria correta, porém borra os reflexos superiores.}
+\label{fig:qualitativo}
+\end{figure*}
+
+\subsection{Projeção nos harmônicos esféricos e correções leves (QP4)}
+
+Na faixa de 25°, a projeção preserva integralmente a qualidade filmada: a variante global varia $-$0,02~dB (26,71 contra 26,73~dB) e a por visibilidade varia $-$0,06~dB (26,67~dB), melhorando levemente o LPIPS, ao passo que zerar todos os termos direcionais (grau~0) custa 1,75~dB (Tabela~\ref{tab:principal25}). Acima da faixa, a projeção por visibilidade ganha 0,28~dB em média (22,95 contra 22,67~dB; IC~95\% por \textit{bootstrap} de 0,25 a 0,31~dB nas 642 vistas, com melhora em 84\% delas), mas esse ganho concentra-se em \textit{teapot} (+1,01~dB) e fica entre +0,03 e +0,27~dB nas demais cenas. No topo (50°--89°), nenhuma correção leve funciona: a projeção global soma +0,13~dB e a por visibilidade +0,08~dB (melhorando apenas 48\% das vistas). O modelo só com termo DC alcança 20,93~dB no topo contra 20,90~dB do original, indicando que os 15 coeficientes direcionais aprendidos têm utilidade nula nessas vistas. Com faixa de 15°, a projeção global segue neutra na faixa (22,68 contra 22,69~dB), enquanto a por visibilidade cai 0,25~dB na própria faixa (IC~95\% de 0,20 a 0,29~dB), pois com menos câmeras por Gaussiana as vistas de teste caem entre direções esparsas fora da garantia.
+
+A Tabela~\ref{tab:custo25} e a Fig.~\ref{fig:custo} comparam todas as alternativas pós-treino. O truncamento para grau~1 ou~2 entrega o maior ganho bruto fora da faixa (+0,36 e +0,35~dB acima; +0,38 e +0,28~dB de cima) e reduz o modelo de 61,6 para 24,0 e 39,7~MB, mas degrada a faixa filmada em 1,10 e 0,54~dB. O grau adaptativo mantém a fidelidade e comprime em 12\% (54,5~MB), chegando a 14\% (53,1~MB) após a projeção por visibilidade. Todas as operações rodam entre 0,06 e 1,30~s em GPU. No caso do Porsche 911 real (273 mil Gaussianas, filmado de 0,4° a 3,8°), a projeção global executa em 0,6~s em CPU direto sobre o arquivo \texttt{.ply}: a 2° o PSNR entre o modelo original e o projetado é de 49,6~dB (mudança imperceptível), caindo para 37,8~dB a 20°, 35,1~dB a 45° e 39,0~dB a 89°, sem conseguir remover as manchas espúrias sobre teto e capô (Fig.~\ref{fig:teaser}).
+
+\input{tab_custo_b25.tex}
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\columnwidth]{figs/custo_qualidade_b25.pdf}
+\caption{Compromisso entre fidelidade dentro da faixa (eixo horizontal) e ganho acima dela (eixo vertical), com tamanho do modelo em MB. Projeções preservam a faixa filmada; truncamentos ganham um pouco mais fora dela ao custo de degradar a região observada.}
+\label{fig:custo}
+\end{figure}
+
+\section{Discussão e Conclusão}\label{sec:discussao}
+
+Os resultados mostram que extrapolar em elevação no 3DGS e no Ref-Gaussian esbarra em ausência de informação, não em falta de capacidade de otimização ou de parâmetros. No 3DGS, a queda de 5,8~dB (ou até 10,2~dB em faixas mais estreitas) acompanha normais erradas em todas as alturas (54° a 63°), mascaradas nas vistas filmadas pela cor direcional. No Ref-Gaussian, a física corrige a forma (11° de erro no topo), porém amplia a sensibilidade a erros residuais de orientação e à falta de observação dos materiais em ângulos quase normais ao teto; quando vistas elevadas entram no treino, sua vantagem sobre o 3DGS sobe de 0,3 para 5,0~dB. Em ambos os casos, nenhuma operação pós-treino recupera mais de 0,4~dB de cima.
+
+Na prática de engenharia, a escolha depende da aplicação. Para visualizadores web ou móveis com orçamento reduzido de memória, a projeção global em CPU (eventualmente combinada ao grau adaptativo) limpa oscilações logo acima da faixa sem degradar a região filmada, enquanto o truncamento para grau~2 economiza 36\% de espaço aceitando perda de 0,5~dB na faixa; em ambos os casos, convém limitar o ângulo máximo da câmera no visualizador. Para inspeção veicular rigorosa, métodos generativos~\cite{wu2025difix3d,liu2024viewextrapolator} arriscam inventar defeitos ou peças inexistentes, tornando preferível sinalizar baixa confiança pela matriz de Gram ou complementar a captura. Já em simulação de direção autônoma a partir de logs em pista~\cite{han2025euvs,wang2025freevs}, o problema agrava-se pela dinâmica temporal: a mesma matriz de Gram por janela temporal sobre Gaussianas 4D~\cite{yan2024streetgs,wu2024gs4d} e protocolos de oráculo em simuladores como CARLA~\cite{dosovitskiy2017carla} oferecem caminho direto para separar erros de movimento, geometria e aparência.
+
+Entre as limitações deste estudo estão o uso de uma única semente aleatória por treino (intervalos de confiança medem variação entre vistas), o cálculo de métricas sobre imagem inteira com fundo branco, a aproximação das normais no 3DGS, o cronograma escalado de 28 mil iterações do Ref-Gaussian na faixa (além de fotos holdout de \textit{teapot} e \textit{ball} ligeiramente acima da maior elevação de treino) e o uso de 1000 passos nos oráculos do Ref-Gaussian contra 3000 no 3DGS. Como próximos passos, destacam-se a incorporação de priors de forma e de material aprendidos em objetos sintéticos sobre o Ref-Gaussian, a avaliação com múltiplas sementes segmentada por máscara e a extensão do diagnóstico ao cenário 4D urbano.
